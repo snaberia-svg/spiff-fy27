@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spiff Manager — Winner Portal</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #f7f6f3; color: #1a1a1a; min-height: 100vh; }
+  input, select { width: 100%; padding: 7px 10px; font-size: 13px; font-family: 'DM Sans', sans-serif; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a1a; outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus { border-color: #888; }
+  button { font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 0.5px solid #c8c6bc; background: #fff; color: #1a1a1a; cursor: pointer; transition: background 0.15s; }
+  button:hover { background: #f1efe8; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+const STORAGE_KEY = "spiff-app-data-v1";
+const STATUS_COLORS = {
+  "Pending":        { bg: "#F1EFE8", color: "#444441", border: "#B4B2A9" },
+  "Submitted":      { bg: "#EEEDFE", color: "#3C3489", border: "#AFA9EC" },
+  "Sent to vendor": { bg: "#E6F1FB", color: "#0C447C", border: "#85B7EB" },
+  "Flagged":        { bg: "#FCEBEB", color: "#791F1F", border: "#F09595" },
+  "Ordered":        { bg: "#FAEEDA", color: "#633806", border: "#FAC775" },
+  "Delivered":      { bg: "#EAF3DE", color: "#27500A", border: "#97C459" },
+};
+const defaultData = {
+  winners: [
+    { id:"w1", token:"abc12345", name:"Rahul Kumar", email:"rahul@corp.com", industry:"FINS", spiff:"Q2 Top Performer", budget:8000, status:"Flagged",
+      items:[
+        { id:"i1", url:"https://amazon.in/dp/B09XKR5", name:"Boat Airdopes 141", price:1299, itemStatus:"Ordered", vendorNote:"" },
+        { id:"i2", url:"https://flipkart.com/puma/shoes", name:"Puma Running Shoes", price:3200, itemStatus:"Flagged", vendorNote:"Price moved from ₹2,800 to ₹3,200 — exceeds remaining budget." },
+        { id:"i3", url:"https://myntra.com/fastrack/watch", name:"Fastrack Watch", price:1900, itemStatus:"Pending", vendorNote:"" },
+      ], submittedAt:"2025-06-14", timeline:["Wishlist submitted","Sent to vendor"] },
+    { id:"w2", token:"def67890", name:"Priya Sharma", email:"priya@corp.com", industry:"SMB", spiff:"Q2 Top Performer", budget:5000, status:"Submitted",
+      items:[{ id:"i4", url:"https://amazon.in/dp/C12YKR9", name:"Prestige Mixer", price:2800, itemStatus:"Submitted", vendorNote:"" }],
+      submittedAt:"2025-06-15", timeline:["Wishlist submitted"] },
+    { id:"w3", token:"ghi11111", name:"Anil Verma", email:"anil@corp.com", industry:"TMT", spiff:"Pipeline Push", budget:6500, status:"Ordered",
+      items:[{ id:"i5", url:"https://myntra.com/puma/32", name:"Puma Tshirt", price:1500, itemStatus:"Ordered", vendorNote:"" }],
+      submittedAt:"2025-06-12", timeline:["Wishlist submitted","Sent to vendor","Order placed"] },
+    { id:"w4", token:"jkl22222", name:"Sneha Pillai", email:"sneha@corp.com", industry:"HRE", spiff:"Q2 Top Performer", budget:5000, status:"Pending",
+      items:[], submittedAt:null, timeline:[] },
+  ]
+};
+
+function Badge({ status }) {
+  const c = STATUS_COLORS[status] || STATUS_COLORS["Pending"];
+  return <span style={{ display:"inline-block", fontSize:11, padding:"2px 9px", borderRadius:20, fontWeight:600, letterSpacing:"0.02em", background:c.bg, color:c.color, border:`1px solid ${c.border}` }}>{status}</span>;
+}
+function initials(name) { return name.split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2); }
+const AVATAR_COLORS = ["#EEEDFE:#3C3489","#E1F5EE:#085041","#E6F1FB:#0C447C","#FAEEDA:#633806","#FBEAF0:#72243E","#EAF3DE:#27500A"];
+function Avatar({ name, size=38 }) {
+  const idx = name.charCodeAt(0) % AVATAR_COLORS.length;
+  const [bg, color] = AVATAR_COLORS[idx].split(":");
+  return <div style={{ width:size, height:size, borderRadius:"50%", background:bg, color, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:600, fontSize:size*0.35, flexShrink:0, fontFamily:"'DM Mono',monospace" }}>{initials(name)}</div>;
+}
+function Card({ children, style={} }) {
+  return <div style={{ background:"#fff", border:"0.5px solid #d5d3c9", borderRadius:12, padding:"1rem 1.25rem", marginBottom:12, ...style }}>{children}</div>;
+}
+function SectionTitle({ children }) {
+  return <div style={{ fontSize:14, fontWeight:600, color:"#1a1a1a", marginBottom:12, letterSpacing:"-0.01em" }}>{children}</div>;
+}
+
+function App() {
+  const [data, setData] = useState(null);
+  const [winner, setWinner] = useState(null);
+  const [tokenInput, setTokenInput] = useState("");
+  const [toast, setToast] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    try { const s = localStorage.getItem(STORAGE_KEY); setData(s ? JSON.parse(s) : defaultData); } catch { setData(defaultData); }
+  }, []);
+
+  useEffect(() => {
+    if (!data) return;
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("token");
+    if (t) { const w = data.winners.find(w=>w.token===t); if (w) setWinner(w); }
+  }, [data]);
+
+  const save = useCallback((nd) => { setData(nd); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(nd)); } catch {} }, []);
+  const showToast = (msg, type="success") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
+
+  const lookup = () => {
+    const w = data.winners.find(w=>w.token===tokenInput.trim());
+    if (w) { setWinner(w); setNotFound(false); }
+    else { setNotFound(true); }
+  };
+
+  if (!data) return null;
+
+  return (
+    <div style={{ fontFamily:"'DM Sans',sans-serif", maxWidth:680, margin:"0 auto", padding:"1.5rem 1rem" }}>
+      {toast && <div style={{ position:"fixed", top:16, right:16, zIndex:1000, background:toast.type==="success"?"#EAF3DE":"#FCEBEB", color:toast.type==="success"?"#27500A":"#791F1F", border:`1px solid ${toast.type==="success"?"#97C459":"#F09595"}`, borderRadius:10, padding:"10px 16px", fontSize:13, fontWeight:500, boxShadow:"0 2px 12px rgba(0,0,0,0.1)" }}>{toast.msg}</div>}
+      <div style={{ marginBottom:"1.5rem" }}>
+        <div style={{ fontSize:20, fontWeight:600, letterSpacing:"-0.02em" }}>Spiff Manager <span style={{ fontSize:12, background:"#EEEDFE", color:"#3C3489", padding:"2px 8px", borderRadius:20, fontWeight:500, marginLeft:6 }}>Winner portal</span></div>
+        <div style={{ fontSize:12, color:"#888780" }}>Sales Programs · Q2 2025</div>
+      </div>
+      {!winner ? (
+        <Card style={{ maxWidth:400, margin:"40px auto 0" }}>
+          <div style={{ textAlign:"center", marginBottom:20 }}>
+            <div style={{ fontSize:32, marginBottom:8 }}>🏆</div>
+            <div style={{ fontSize:16, fontWeight:600 }}>Welcome!</div>
+            <div style={{ fontSize:13, color:"#666660", marginTop:4 }}>Enter your unique token to access your prize portal</div>
+          </div>
+          <input value={tokenInput} onChange={e=>setTokenInput(e.target.value)} placeholder="Enter your token" style={{ textAlign:"center", letterSpacing:"0.1em", marginBottom:10, borderColor:notFound?"#F09595":"#c8c6bc" }} onKeyDown={e=>e.key==="Enter"&&lookup()} />
+          {notFound && <div style={{ fontSize:12, color:"#791F1F", textAlign:"center", marginBottom:8 }}>Token not found. Check your email or Slack message.</div>}
+          <button onClick={lookup} style={{ width:"100%", fontSize:14, padding:"9px", background:"#1a1a1a", color:"#fff", border:"none" }}>Access my portal</button>
+        </Card>
+      ) : (
+        <WinnerPortal winner={data.winners.find(w=>w.id===winner.id)||winner} data={data} save={save} showToast={showToast} />
+      )}
+    </div>
+  );
+}
+
+function WinnerPortal({ winner, data, save, showToast }) {
+  const [newUrl, setNewUrl] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+  const spent = winner.items.reduce((s,i)=>s+i.price,0);
+  const remaining = winner.budget - spent;
+  const pct = Math.min(100, Math.round((spent/winner.budget)*100));
+  const flaggedItems = winner.items.filter(i=>i.itemStatus==="Flagged");
+  const canEdit = ["Pending","Submitted","Flagged"].includes(winner.status);
+
+  const addItem = () => {
+    if (!newUrl||!newName||!newPrice){ showToast("Fill all fields","error"); return; }
+    const price = parseInt(newPrice);
+    if (isNaN(price)||price<=0){ showToast("Enter a valid price","error"); return; }
+    if (price>remaining){ showToast(`₹${price.toLocaleString()} exceeds your remaining budget of ₹${remaining.toLocaleString()}!`,"error"); return; }
+    const newItem = { id:"i"+Date.now(), url:newUrl, name:newName, price, itemStatus:"Submitted", vendorNote:"" };
+    const updated = data.winners.map(w=>w.id===winner.id?{ ...w, items:[...w.items,newItem], status:w.status==="Pending"?"Submitted":w.status, submittedAt:w.submittedAt||new Date().toISOString().slice(0,10), timeline:w.timeline.includes("Wishlist submitted")?w.timeline:[...w.timeline,"Wishlist submitted"] }:w);
+    save({...data,winners:updated}); setNewUrl(""); setNewName(""); setNewPrice(""); showToast("Item added!");
+  };
+
+  const removeItem = (itemId) => {
+    const updated = data.winners.map(w=>{ if(w.id!==winner.id)return w; const ni=w.items.filter(i=>i.id!==itemId); return {...w,items:ni,status:ni.some(i=>i.itemStatus==="Flagged")?"Flagged":ni.length===0?"Pending":w.status}; });
+    save({...data,winners:updated}); showToast("Item removed");
+  };
+
+  const tl = [
+    { label:"Wishlist submitted", done:winner.timeline.includes("Wishlist submitted") },
+    { label:"Sent to vendor", done:winner.timeline.includes("Sent to vendor") },
+    { label:"Under review", done:["Flagged","Ordered","Delivered"].includes(winner.status) },
+    { label:"Order placed", done:["Ordered","Delivered"].includes(winner.status) },
+    { label:"Delivered 🎉", done:winner.status==="Delivered" },
+  ];
+
+  return (
+    <div>
+      <Card>
+        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:16 }}>
+          <Avatar name={winner.name} size={44} />
+          <div>
+            <div style={{ fontSize:16, fontWeight:600 }}>Hi, {winner.name.split(" ")[0]}! 👋</div>
+            <div style={{ fontSize:12, color:"#666660" }}>{winner.industry} · {winner.spiff}</div>
+          </div>
+          <div style={{ marginLeft:"auto" }}><Badge status={winner.status} /></div>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:12 }}>
+          {[["Your prize budget",`₹${winner.budget.toLocaleString()}`],["Used",`₹${spent.toLocaleString()}`],["Remaining",`₹${remaining.toLocaleString()}`]].map(([l,v],i)=>(
+            <div key={i} style={{ background:"#f7f6f3", borderRadius:8, padding:"10px 12px" }}>
+              <div style={{ fontSize:11, color:"#666660", marginBottom:3 }}>{l}</div>
+              <div style={{ fontSize:16, fontWeight:600, color:i===2&&remaining<0?"#E24B4A":"#1a1a1a", fontFamily:"'DM Mono',monospace" }}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ background:"#e8e6df", borderRadius:4, height:6, overflow:"hidden", marginBottom:4 }}>
+          <div style={{ height:6, borderRadius:4, background:pct>=100?"#E24B4A":"#1D9E75", width:`${pct}%`, transition:"width 0.4s" }} />
+        </div>
+        <div style={{ fontSize:11, color:"#888780", marginBottom:16 }}>{pct}% of budget used</div>
+
+        {flaggedItems.length>0 && (
+          <div style={{ background:"#FCEBEB", border:"1px solid #F09595", borderRadius:8, padding:"10px 12px", marginBottom:14 }}>
+            <div style={{ fontSize:13, fontWeight:600, color:"#791F1F", marginBottom:6 }}>⚠ Action needed</div>
+            {flaggedItems.map(item=>(
+              <div key={item.id} style={{ fontSize:12, color:"#A32D2D", marginBottom:4 }}><strong>{item.name}</strong> — {item.vendorNote||"Issue reported by vendor"}</div>
+            ))}
+            <div style={{ fontSize:12, color:"#791F1F", marginTop:6 }}>Please remove the flagged item and add an updated link below.</div>
+          </div>
+        )}
+
+        <SectionTitle>Your wishlist</SectionTitle>
+        {winner.items.length===0 && <div style={{ fontSize:13, color:"#888780", marginBottom:16 }}>No items yet — add your first product below!</div>}
+        {winner.items.map(item=>(
+          <div key={item.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"10px 0", borderBottom:"0.5px solid #e0ddd5", gap:8 }}>
+            <div style={{ flex:1 }}>
+              <div style={{ fontSize:13, fontWeight:500 }}>{item.name}</div>
+              <a href={item.url} style={{ fontSize:11, color:"#185FA5" }} target="_blank" rel="noreferrer">{item.url.length>55?item.url.slice(0,55)+"...":item.url}</a>
+              <div style={{ fontSize:12, color:"#666660", marginTop:1 }}>₹{item.price.toLocaleString()}</div>
+              {item.vendorNote && <div style={{ fontSize:11, color:"#A32D2D", marginTop:2 }}>{item.vendorNote}</div>}
+            </div>
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+              <Badge status={item.itemStatus} />
+              {canEdit && <button onClick={()=>removeItem(item.id)} style={{ fontSize:11, color:"#E24B4A", padding:"3px 8px" }}>Remove</button>}
+            </div>
+          </div>
+        ))}
+
+        {canEdit && (
+          <div style={{ marginTop:16, padding:"14px", background:"#f7f6f3", borderRadius:10 }}>
+            <div style={{ fontSize:13, fontWeight:600, marginBottom:10 }}>Add a product</div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:8 }}>
+              <div><div style={{ fontSize:11, color:"#888780", marginBottom:3 }}>Product name</div><input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Sony Headphones" /></div>
+              <div><div style={{ fontSize:11, color:"#888780", marginBottom:3 }}>Price (₹)</div><input value={newPrice} onChange={e=>setNewPrice(e.target.value)} placeholder="2999" onKeyDown={e=>e.key==="Enter"&&addItem()} /></div>
+            </div>
+            <div style={{ marginBottom:8 }}><div style={{ fontSize:11, color:"#888780", marginBottom:3 }}>Product URL (Amazon / Flipkart / any site)</div><input value={newUrl} onChange={e=>setNewUrl(e.target.value)} placeholder="https://amazon.in/dp/..." /></div>
+            <button onClick={addItem} style={{ fontSize:13, padding:"8px 16px", background:"#1a1a1a", color:"#fff", border:"none" }}>Add to wishlist</button>
+            <span style={{ fontSize:12, color:"#888780", marginLeft:10 }}>₹{remaining.toLocaleString()} remaining</span>
+          </div>
+        )}
+        {!canEdit && <div style={{ marginTop:12, fontSize:13, color:"#666660", background:"#f7f6f3", borderRadius:8, padding:"10px 12px" }}>Your wishlist has been submitted and is being processed. No changes can be made at this stage.</div>}
+      </Card>
+
+      <Card>
+        <SectionTitle>Order status</SectionTitle>
+        {tl.map((step,i)=>(
+          <div key={i} style={{ display:"flex", gap:12, paddingBottom:14, alignItems:"flex-start" }}>
+            <div style={{ width:10, height:10, borderRadius:"50%", marginTop:3, flexShrink:0, background:step.done?"#1D9E75":"#ddd" }} />
+            <div style={{ fontSize:13, color:step.done?"#1a1a1a":"#aaa9a1", fontWeight:step.done?500:400 }}>{step.label}</div>
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+</script>
+</body>
+</html>

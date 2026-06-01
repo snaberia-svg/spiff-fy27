@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spiff Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #f7f6f3; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .wrap { max-width: 480px; width: 100%; padding: 2rem 1rem; text-align: center; }
+  h1 { font-size: 24px; font-weight: 600; color: #1a1a1a; margin-bottom: 6px; letter-spacing: -0.02em; }
+  .sub { font-size: 13px; color: #888780; margin-bottom: 40px; }
+  .cards { display: grid; gap: 14px; }
+  .card { background: #fff; border: 0.5px solid #d5d3c9; border-radius: 14px; padding: 20px 24px; text-align: left; text-decoration: none; color: inherit; display: block; transition: box-shadow 0.15s, transform 0.15s; }
+  .card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.08); transform: translateY(-1px); }
+  .icon { font-size: 28px; margin-bottom: 10px; }
+  .card-title { font-size: 15px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; }
+  .card-desc { font-size: 12px; color: #888780; line-height: 1.5; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="font-size: 36px; margin-bottom: 12px;">🏆</div>
+  <h1>Spiff Manager</h1>
+  <div class="sub">Sales Programs · Q2 2025 · Select your portal below</div>
+  <div class="cards">
+    <a href="admin.html" class="card">
+      <div class="icon">⚙️</div>
+      <div class="card-title">Admin portal</div>
+      <div class="card-desc">Add winners, manage budgets, track order status, export CSV. Password protected.</div>
+      <span class="badge" style="background:#f1efe8;color:#444441;">For: Shivangi + team</span>
+    </a>
+    <a href="winner.html" class="card">
+      <div class="icon">🏆</div>
+      <div class="card-title">Winner portal</div>
+      <div class="card-desc">Add your wishlist, track your prize order, get status updates. Use your unique token to log in.</div>
+      <span class="badge" style="background:#EEEDFE;color:#3C3489;">For: Winners</span>
+    </a>
+    <a href="vendor.html" class="card">
+      <div class="icon">📦</div>
+      <div class="card-title">Vendor portal</div>
+      <div class="card-desc">View fulfilment queue, product links, order details. Flag issues directly to winners. Password protected.</div>
+      <span class="badge" style="background:#E6F1FB;color:#0C447C;">For: Vendor team</span>
+    </a>
+  </div>
+</div>
+</body>
+</html>

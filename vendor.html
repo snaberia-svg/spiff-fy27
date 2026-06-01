@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spiff Manager — Vendor</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #f7f6f3; color: #1a1a1a; min-height: 100vh; }
+  input, select { width: 100%; padding: 7px 10px; font-size: 13px; font-family: 'DM Sans', sans-serif; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a1a; outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus { border-color: #888; }
+  button { font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; padding: 7px 16px; border-radius: 8px; border: 0.5px solid #c8c6bc; background: #fff; color: #1a1a1a; cursor: pointer; transition: background 0.15s; }
+  button:hover { background: #f1efe8; }
+  select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; padding-right: 28px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+const STORAGE_KEY = "spiff-app-data-v1";
+const VENDOR_PASSWORD = "spiff2025vendor";
+const STATUSES = ["Pending", "Submitted", "Sent to vendor", "Flagged", "Ordered", "Delivered"];
+const STATUS_COLORS = {
+  "Pending":        { bg: "#F1EFE8", color: "#444441", border: "#B4B2A9" },
+  "Submitted":      { bg: "#EEEDFE", color: "#3C3489", border: "#AFA9EC" },
+  "Sent to vendor": { bg: "#E6F1FB", color: "#0C447C", border: "#85B7EB" },
+  "Flagged":        { bg: "#FCEBEB", color: "#791F1F", border: "#F09595" },
+  "Ordered":        { bg: "#FAEEDA", color: "#633806", border: "#FAC775" },
+  "Delivered":      { bg: "#EAF3DE", color: "#27500A", border: "#97C459" },
+};
+const defaultData = {
+  winners: [
+    { id:"w1", token:"abc12345", name:"Rahul Kumar", email:"rahul@corp.com", industry:"FINS", spiff:"Q2 Top Performer", budget:8000, status:"Flagged",
+      items:[
+        { id:"i1", url:"https://amazon.in/dp/B09XKR5", name:"Boat Airdopes 141", price:1299, itemStatus:"Ordered", vendorNote:"" },
+        { id:"i2", url:"https://flipkart.com/puma/shoes", name:"Puma Running Shoes", price:3200, itemStatus:"Flagged", vendorNote:"Price moved from ₹2,800 to ₹3,200 — exceeds remaining budget." },
+        { id:"i3", url:"https://myntra.com/fastrack/watch", name:"Fastrack Watch", price:1900, itemStatus:"Pending", vendorNote:"" },
+      ], submittedAt:"2025-06-14", timeline:["Wishlist submitted","Sent to vendor"] },
+    { id:"w2", token:"def67890", name:"Priya Sharma", email:"priya@corp.com", industry:"SMB", spiff:"Q2 Top Performer", budget:5000, status:"Submitted",
+      items:[{ id:"i4", url:"https://amazon.in/dp/C12YKR9", name:"Prestige Mixer", price:2800, itemStatus:"Submitted", vendorNote:"" }],
+      submittedAt:"2025-06-15", timeline:["Wishlist submitted"] },
+    { id:"w3", token:"ghi11111", name:"Anil Verma", email:"anil@corp.com", industry:"TMT", spiff:"Pipeline Push", budget:6500, status:"Ordered",
+      items:[{ id:"i5", url:"https://myntra.com/puma/32", name:"Puma Tshirt", price:1500, itemStatus:"Ordered", vendorNote:"" }],
+      submittedAt:"2025-06-12", timeline:["Wishlist submitted","Sent to vendor","Order placed"] },
+    { id:"w4", token:"jkl22222", name:"Sneha Pillai", email:"sneha@corp.com", industry:"HRE", spiff:"Q2 Top Performer", budget:5000, status:"Pending",
+      items:[], submittedAt:null, timeline:[] },
+  ]
+};
+
+function Badge({ status }) {
+  const c = STATUS_COLORS[status] || STATUS_COLORS["Pending"];
+  return <span style={{ display:"inline-block", fontSize:11, padding:"2px 9px", borderRadius:20, fontWeight:600, letterSpacing:"0.02em", background:c.bg, color:c.color, border:`1px solid ${c.border}` }}>{status}</span>;
+}
+function initials(name) { return name.split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2); }
+const AVATAR_COLORS = ["#EEEDFE:#3C3489","#E1F5EE:#085041","#E6F1FB:#0C447C","#FAEEDA:#633806","#FBEAF0:#72243E","#EAF3DE:#27500A"];
+function Avatar({ name, size=38 }) {
+  const idx = name.charCodeAt(0) % AVATAR_COLORS.length;
+  const [bg, color] = AVATAR_COLORS[idx].split(":");
+  return <div style={{ width:size, height:size, borderRadius:"50%", background:bg, color, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:600, fontSize:size*0.35, flexShrink:0, fontFamily:"'DM Mono',monospace" }}>{initials(name)}</div>;
+}
+function Card({ children, style={} }) {
+  return <div style={{ background:"#fff", border:"0.5px solid #d5d3c9", borderRadius:12, padding:"1rem 1.25rem", marginBottom:12, ...style }}>{children}</div>;
+}
+function SectionTitle({ children }) {
+  return <div style={{ fontSize:14, fontWeight:600, color:"#1a1a1a", marginBottom:12, letterSpacing:"-0.01em" }}>{children}</div>;
+}
+function MetricGrid({ items }) {
+  return (
+    <div style={{ display:"grid", gridTemplateColumns:`repeat(${items.length},1fr)`, gap:10, marginBottom:16 }}>
+      {items.map((m,i) => (
+        <div key={i} style={{ background:"#f1efe8", borderRadius:8, padding:"12px 14px" }}>
+          <div style={{ fontSize:12, color:"#666660", marginBottom:4 }}>{m.label}</div>
+          <div style={{ fontSize:22, fontWeight:600, color:"#1a1a1a", fontFamily:"'DM Mono',monospace" }}>{m.value}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LoginScreen({ onLogin }) {
+  const [pw, setPw] = useState("");
+  const [err, setErr] = useState(false);
+  const attempt = () => {
+    if (pw === VENDOR_PASSWORD) { sessionStorage.setItem("vendor_auth","1"); onLogin(); }
+    else { setErr(true); setTimeout(()=>setErr(false),2000); }
+  };
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"center", minHeight:"100vh", background:"#f7f6f3" }}>
+      <Card style={{ width:360, margin:0 }}>
+        <div style={{ textAlign:"center", marginBottom:20 }}>
+          <div style={{ fontSize:28, marginBottom:8 }}>📦</div>
+          <div style={{ fontSize:16, fontWeight:600 }}>Vendor portal</div>
+          <div style={{ fontSize:13, color:"#666660", marginTop:4 }}>Fulfillment & order management</div>
+        </div>
+        <input type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter vendor password" onKeyDown={e=>e.key==="Enter"&&attempt()} style={{ marginBottom:10, borderColor:err?"#F09595":"#c8c6bc" }} />
+        {err && <div style={{ fontSize:12, color:"#791F1F", marginBottom:8, textAlign:"center" }}>Incorrect password</div>}
+        <button onClick={attempt} style={{ width:"100%", fontSize:14, padding:"9px", background:"#1a1a1a", color:"#fff", border:"none" }}>Sign in</button>
+        <div style={{ marginTop:12, fontSize:12, color:"#aaa", textAlign:"center" }}>
+          Default password: <span style={{ fontFamily:"monospace", fontWeight:600 }}>spiff2025vendor</span>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function App() {
+  const [data, setData] = useState(null);
+  const [authed, setAuthed] = useState(false);
+  const [tab, setTab] = useState("fulfillment");
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (sessionStorage.getItem("vendor_auth")==="1") setAuthed(true);
+    try { const s = localStorage.getItem(STORAGE_KEY); setData(s ? JSON.parse(s) : defaultData); } catch { setData(defaultData); }
+  }, []);
+
+  const save = useCallback((nd) => { setData(nd); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(nd)); } catch {} }, []);
+  const showToast = (msg, type="success") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
+
+  if (!data) return null;
+  if (!authed) return <LoginScreen onLogin={()=>setAuthed(true)} />;
+
+  const actionable = data.winners.filter(w=>["Submitted","Sent to vendor"].includes(w.status));
+  const flagged = data.winners.filter(w=>w.items.some(i=>i.itemStatus==="Flagged"));
+
+  return (
+    <div style={{ fontFamily:"'DM Sans',sans-serif", maxWidth:860, margin:"0 auto", padding:"1.5rem 1rem" }}>
+      {toast && <div style={{ position:"fixed", top:16, right:16, zIndex:1000, background:toast.type==="success"?"#EAF3DE":"#FCEBEB", color:toast.type==="success"?"#27500A":"#791F1F", border:`1px solid ${toast.type==="success"?"#97C459":"#F09595"}`, borderRadius:10, padding:"10px 16px", fontSize:13, fontWeight:500, boxShadow:"0 2px 12px rgba(0,0,0,0.1)" }}>{toast.msg}</div>}
+      <div style={{ marginBottom:"1.5rem" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
+          <div>
+            <div style={{ fontSize:20, fontWeight:600, letterSpacing:"-0.02em" }}>Spiff Manager <span style={{ fontSize:12, background:"#E6F1FB", color:"#0C447C", padding:"2px 8px", borderRadius:20, fontWeight:500, marginLeft:6 }}>Vendor</span></div>
+            <div style={{ fontSize:12, color:"#888780" }}>Fulfillment dashboard · Q2 2025</div>
+          </div>
+          <button onClick={()=>{sessionStorage.removeItem("vendor_auth");setAuthed(false);}} style={{ fontSize:12, color:"#888", padding:"4px 10px" }}>Sign out</button>
+        </div>
+        <div style={{ display:"flex", gap:6, borderBottom:"1px solid #e0ddd5" }}>
+          {["fulfillment","flag"].map(t => (
+            <button key={t} onClick={()=>setTab(t)} style={{ padding:"8px 16px", fontSize:13, fontWeight:500, background:"none", border:"none", borderBottom:tab===t?"2px solid #1a1a1a":"2px solid transparent", color:tab===t?"#1a1a1a":"#666660", cursor:"pointer", marginBottom:-1, borderRadius:0 }}>
+              {t==="fulfillment" ? `Fulfillment queue (${actionable.length})` : `Flag an issue ${flagged.length>0?`(${flagged.length} active)`:""}`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <MetricGrid items={[
+        { label:"Ready to fulfil", value:actionable.length },
+        { label:"Flagged — awaiting winner", value:flagged.length },
+        { label:"Ordered", value:data.winners.filter(w=>w.status==="Ordered").length },
+        { label:"Delivered", value:data.winners.filter(w=>w.status==="Delivered").length },
+      ]} />
+
+      {tab==="fulfillment" && <FulfillmentTab data={data} save={save} showToast={showToast} actionable={actionable} />}
+      {tab==="flag" && <FlagTab data={data} save={save} showToast={showToast} flagged={flagged} />}
+    </div>
+  );
+}
+
+function FulfillmentTab({ data, save, showToast, actionable }) {
+  const updateWinnerStatus = (id, st) => { save({...data,winners:data.winners.map(w=>w.id===id?{...w,status:st}:w)}); showToast("Winner status updated"); };
+  const updateItemStatus = (winnerId, itemId, st) => {
+    const updated = data.winners.map(w=>w.id!==winnerId?w:{...w,items:w.items.map(i=>i.id!==itemId?i:{...i,itemStatus:st})});
+    save({...data,winners:updated}); showToast("Item status updated");
+  };
+  const updateItemNote = (winnerId, itemId, note) => {
+    const updated = data.winners.map(w=>w.id!==winnerId?w:{...w,status:"Flagged",items:w.items.map(i=>i.id!==itemId?i:{...i,itemStatus:"Flagged",vendorNote:note})});
+    save({...data,winners:updated}); showToast("Item flagged with note");
+  };
+
+  // Show all winners with items, not just "actionable", so vendor can update any stage
+  const withItems = data.winners.filter(w=>w.items.length>0);
+
+  if (withItems.length===0) return (
+    <Card><div style={{ textAlign:"center", color:"#888780", fontSize:13, padding:"20px 0" }}>No orders to show yet.</div></Card>
+  );
+
+  return (
+    <div>
+      {withItems.map(w => {
+        const spent = w.items.reduce((s,i)=>s+i.price,0);
+        return (
+          <Card key={w.id}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14, flexWrap:"wrap", gap:8 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                <Avatar name={w.name} size={36} />
+                <div>
+                  <div style={{ fontSize:14, fontWeight:600 }}>{w.name}</div>
+                  <div style={{ fontSize:12, color:"#666660" }}>{w.email} · {w.industry} · {w.spiff}</div>
+                  <div style={{ fontSize:12, color:"#666660", marginTop:2 }}>Budget: ₹{w.budget.toLocaleString()} · Total: <strong>₹{spent.toLocaleString()}</strong></div>
+                </div>
+              </div>
+              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                <div style={{ fontSize:11, color:"#888780" }}>Overall:</div>
+                <Badge status={w.status} />
+                <select value={w.status} onChange={e=>updateWinnerStatus(w.id,e.target.value)} style={{ fontSize:11, height:28, width:"auto", padding:"0 28px 0 6px" }}>
+                  {["Submitted","Sent to vendor","Flagged","Ordered","Delivered"].map(s=><option key={s}>{s}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div style={{ borderTop:"0.5px solid #e0ddd5", paddingTop:12 }}>
+              <div style={{ fontSize:12, fontWeight:600, color:"#444441", marginBottom:8 }}>Items</div>
+              {w.items.map(item => (
+                <ItemRow key={item.id} item={item} winnerId={w.id} updateItemStatus={updateItemStatus} updateItemNote={updateItemNote} />
+              ))}
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function ItemRow({ item, winnerId, updateItemStatus, updateItemNote }) {
+  const [noteInput, setNoteInput] = useState(item.vendorNote || "");
+  const [editingNote, setEditingNote] = useState(false);
+  return (
+    <div style={{ background:"#f7f6f3", borderRadius:8, padding:"10px 12px", marginBottom:8 }}>
+      <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:8, flexWrap:"wrap" }}>
+        <div style={{ flex:1 }}>
+          <div style={{ fontSize:13, fontWeight:500, marginBottom:2 }}>{item.name}</div>
+          <div style={{ fontSize:12, color:"#888780", marginBottom:2 }}>₹{item.price.toLocaleString()}</div>
+          <a href={item.url} target="_blank" rel="noreferrer" style={{ fontSize:12, color:"#185FA5", wordBreak:"break-all" }}>{item.url}</a>
+          {item.vendorNote && !editingNote && <div style={{ fontSize:11, color:"#791F1F", marginTop:4, fontStyle:"italic" }}>Note: {item.vendorNote}</div>}
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:6, flexShrink:0 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+            <Badge status={item.itemStatus} />
+            <select value={item.itemStatus} onChange={e=>updateItemStatus(winnerId,item.id,e.target.value)} style={{ fontSize:11, height:28, width:"auto", padding:"0 28px 0 6px" }}>
+              {["Pending","Submitted","Sent to vendor","Flagged","Ordered","Delivered"].map(s=><option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <button onClick={()=>setEditingNote(v=>!v)} style={{ fontSize:11, color:"#791F1F", padding:"3px 8px", borderColor:"#F09595" }}>
+            {editingNote ? "Cancel" : item.vendorNote ? "Edit note" : "⚑ Add flag note"}
+          </button>
+        </div>
+      </div>
+      {editingNote && (
+        <div style={{ marginTop:8, display:"flex", gap:6 }}>
+          <input value={noteInput} onChange={e=>setNoteInput(e.target.value)} placeholder="e.g. Price changed to ₹3,200 — please resubmit" style={{ flex:1, fontSize:12 }} />
+          <button onClick={()=>{ updateItemNote(winnerId,item.id,noteInput); setEditingNote(false); }} style={{ fontSize:12, padding:"6px 12px", background:"#791F1F", color:"#fff", border:"none", borderRadius:8, whiteSpace:"nowrap" }}>Flag item</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FlagTab({ data, save, showToast, flagged }) {
+  const [flagWinnerId, setFlagWinnerId] = useState("");
+  const [flagItemId, setFlagItemId] = useState("");
+  const [flagNote, setFlagNote] = useState("");
+  const selectedWinner = data.winners.find(w=>w.id===flagWinnerId);
+
+  const submitFlag = () => {
+    if (!flagWinnerId||!flagItemId||!flagNote){ showToast("Fill all fields","error"); return; }
+    const updated = data.winners.map(w=>{ if(w.id!==flagWinnerId)return w; return {...w,status:"Flagged",items:w.items.map(i=>i.id===flagItemId?{...i,itemStatus:"Flagged",vendorNote:flagNote}:i)}; });
+    save({...data,winners:updated}); setFlagWinnerId(""); setFlagItemId(""); setFlagNote("");
+    showToast("Flag submitted — winner will be notified");
+  };
+
+  return (
+    <div>
+      {flagged.length>0 && (
+        <Card>
+          <SectionTitle>Currently flagged — awaiting winner update</SectionTitle>
+          {flagged.map(w=>w.items.filter(i=>i.itemStatus==="Flagged").map(item=>(
+            <div key={item.id} style={{ background:"#FAEEDA", border:"1px solid #FAC775", borderRadius:8, padding:"10px 12px", marginBottom:8 }}>
+              <div style={{ fontSize:13, fontWeight:600, color:"#633806" }}>{w.name} — {item.name}</div>
+              <div style={{ fontSize:12, color:"#854F0B", marginTop:2 }}>{item.vendorNote}</div>
+              <div style={{ fontSize:11, color:"#633806", marginTop:4, fontStyle:"italic" }}>Waiting for winner to update their link...</div>
+            </div>
+          )))}
+        </Card>
+      )}
+      <Card>
+        <SectionTitle>Flag a new issue</SectionTitle>
+        <div style={{ fontSize:13, color:"#666660", marginBottom:14 }}>Use this to flag a broken link, price change, or out-of-stock item. The winner will see your note and can resubmit.</div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 }}>
+          <div>
+            <div style={{ fontSize:11, color:"#888780", marginBottom:4 }}>Winner</div>
+            <select value={flagWinnerId} onChange={e=>{ setFlagWinnerId(e.target.value); setFlagItemId(""); }}>
+              <option value="">Select winner...</option>
+              {data.winners.filter(w=>w.items.length>0).map(w=><option key={w.id} value={w.id}>{w.name} ({w.items.length} item{w.items.length>1?"s":""})</option>)}
+            </select>
+          </div>
+          <div>
+            <div style={{ fontSize:11, color:"#888780", marginBottom:4 }}>Item</div>
+            <select value={flagItemId} onChange={e=>setFlagItemId(e.target.value)} disabled={!selectedWinner}>
+              <option value="">Select item...</option>
+              {selectedWinner&&selectedWinner.items.map(i=><option key={i.id} value={i.id}>{i.name} — ₹{i.price.toLocaleString()}</option>)}
+            </select>
+          </div>
+        </div>
+        <div style={{ marginBottom:12 }}>
+          <div style={{ fontSize:11, color:"#888780", marginBottom:4 }}>Reason (shown to winner)</div>
+          <input value={flagNote} onChange={e=>setFlagNote(e.target.value)} placeholder="e.g. Link expired / Item out of stock / Price changed to ₹3,200" />
+        </div>
+        <button onClick={submitFlag} style={{ fontSize:13, padding:"9px 18px", background:"#1a1a1a", color:"#fff", border:"none" }}>Submit flag</button>
+      </Card>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+</script>
+</body>
+</html>
